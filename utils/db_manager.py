@@ -610,57 +610,62 @@ def migrate_db_v26():
     يضمن وجود كل الجداول المطلوبة بدون فقدان أي بيانات.
     آمن للتشغيل المتكرر (idempotent).
     """
-    conn = get_db()
-    cur = conn.cursor()
-
-    # ── 1. جدول سجل الأتمتة ──
-    cur.execute("""CREATE TABLE IF NOT EXISTS automation_log (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        timestamp TEXT DEFAULT (datetime('now','localtime')),
-        product_name TEXT,
-        product_id TEXT,
-        rule_name TEXT,
-        action TEXT,
-        old_price REAL,
-        new_price REAL,
-        comp_price REAL,
-        competitor TEXT,
-        match_score REAL,
-        reason TEXT,
-        pushed_to_make INTEGER DEFAULT 0
-    )""")
-
-    # ── 2. جدول إعدادات الأتمتة (للحفظ بين الجلسات) ──
-    cur.execute("""CREATE TABLE IF NOT EXISTS automation_settings (
-        key TEXT PRIMARY KEY,
-        value TEXT,
-        updated_at TEXT DEFAULT (datetime('now','localtime'))
-    )""")
-
-    # ── 3. جدول نسخة قاعدة البيانات (لتتبع الترحيلات) ──
-    cur.execute("""CREATE TABLE IF NOT EXISTS db_version (
-        version TEXT PRIMARY KEY,
-        applied_at TEXT DEFAULT (datetime('now','localtime')),
-        description TEXT
-    )""")
-
-    # ── 4. تسجيل أن الترحيل v26.0 تم تنفيذه ──
-    cur.execute("""INSERT OR IGNORE INTO db_version (version, description)
-                   VALUES ('v26.0', 'إضافة جداول الأتمتة الذكية وسجل القرارات')""")
-
-    # ── 5. إضافة أعمدة جديدة للجداول الموجودة (بأمان) ──
-    # إضافة عمود cost_price لجدول our_catalog إذا لم يكن موجوداً
     try:
-        cur.execute("ALTER TABLE our_catalog ADD COLUMN cost_price REAL DEFAULT 0")
-    except Exception:
-        pass  # العمود موجود مسبقاً
+        conn = get_db()
+        cur = conn.cursor()
 
-    # إضافة عمود auto_processed لجدول processed_products
-    try:
-        cur.execute("ALTER TABLE processed_products ADD COLUMN auto_processed INTEGER DEFAULT 0")
-    except Exception:
-        pass
+        # ── 1. جدول سجل الأتمتة ──
+        cur.execute("""CREATE TABLE IF NOT EXISTS automation_log (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            timestamp TEXT DEFAULT (datetime('now','localtime')),
+            product_name TEXT,
+            product_id TEXT,
+            rule_name TEXT,
+            action TEXT,
+            old_price REAL,
+            new_price REAL,
+            comp_price REAL,
+            competitor TEXT,
+            match_score REAL,
+            reason TEXT,
+            pushed_to_make INTEGER DEFAULT 0
+        )""")
 
-    conn.commit()
-    conn.close()
+        # ── 2. جدول إعدادات الأتمتة (للحفظ بين الجلسات) ──
+        cur.execute("""CREATE TABLE IF NOT EXISTS automation_settings (
+            key TEXT PRIMARY KEY,
+            value TEXT,
+            updated_at TEXT DEFAULT (datetime('now','localtime'))
+        )""")
+
+        # ── 3. جدول نسخة قاعدة البيانات (لتتبع الترحيلات) ──
+        cur.execute("""CREATE TABLE IF NOT EXISTS db_version (
+            version TEXT PRIMARY KEY,
+            applied_at TEXT DEFAULT (datetime('now','localtime')),
+            description TEXT
+        )""")
+
+        # ── 4. تسجيل أن الترحيل v26.0 تم تنفيذه ──
+        cur.execute("""INSERT OR IGNORE INTO db_version (version, description)
+                       VALUES ('v26.0', 'إضافة جداول الأتمتة الذكية وسجل القرارات')""")
+
+        # ── 5. إضافة أعمدة جديدة للجداول الموجودة (بأمان) ──
+        # إضافة عمود cost_price لجدول our_catalog إذا لم يكن موجوداً
+        try:
+            cur.execute("ALTER TABLE our_catalog ADD COLUMN cost_price REAL DEFAULT 0")
+        except Exception:
+            pass  # العمود موجود مسبقاً
+
+        # إضافة عمود auto_processed لجدول processed_products
+        try:
+            cur.execute("ALTER TABLE processed_products ADD COLUMN auto_processed INTEGER DEFAULT 0")
+        except Exception:
+            pass
+
+        conn.commit()
+        conn.close()
+    except Exception as e:
+        print(f"Migration v26 error: {e}")
+        try: conn.close()
+        except: pass
 

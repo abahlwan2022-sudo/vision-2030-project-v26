@@ -67,9 +67,12 @@ st.set_page_config(page_title=APP_TITLE, page_icon=APP_ICON,
                    layout="wide", initial_sidebar_state="expanded")
 st.markdown(get_styles(), unsafe_allow_html=True)
 st.markdown(get_sidebar_toggle_js(), unsafe_allow_html=True)
-init_db()
-init_db_v26()
-migrate_db_v26()  # v26.0 — ترحيل آمن (idempotent)
+try:
+    init_db()
+    init_db_v26()
+    migrate_db_v26()  # v26.0 — ترحيل آمن (idempotent)
+except Exception as e:
+    st.error(f"Database Initialization Error: {e}")
 
 # ── Session State ─────────────────────────
 _defaults = {
